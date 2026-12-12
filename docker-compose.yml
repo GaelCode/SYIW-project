@@ -7,6 +7,7 @@ services:
       POSTGRES_DB: claims
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -16,7 +17,7 @@ services:
     networks: [app-net]
 
   claim-service:
-    build: ./services
+    build: ./services/claim-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
       BONITA_URL: http://bonita:8080
@@ -28,7 +29,7 @@ services:
     networks: [app-net]
 
   policy-service:
-    build: ./services
+    build: ./services/policy-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
     ports:
@@ -39,7 +40,7 @@ services:
     networks: [app-net]
 
   document-service:
-    build: ./services
+    build: ./services/document-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
     ports:
@@ -50,7 +51,7 @@ services:
     networks: [app-net]
 
   payment-service:
-    build: ./services
+    build: ./services/payment-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
     ports:
@@ -61,7 +62,7 @@ services:
     networks: [app-net]
 
   notification-service:
-    build: ./services
+    build: ./services/notification-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
     ports:
@@ -72,7 +73,7 @@ services:
     networks: [app-net]
 
   compensation-service:
-    build: ./services
+    build: ./services/compensation-service
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
     ports:
@@ -83,9 +84,7 @@ services:
     networks: [app-net]
 
   fraud-service:
-    build: ./services
-    environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+    build: ./services/fraud-service
     ports:
       - "50051:50051"
     depends_on:
@@ -112,6 +111,20 @@ services:
         condition: service_healthy
     ports:
       - "8080:8080"
+    networks: [app-net]
+
+  identity-soap:
+    build: ./services/identity-soap
+    ports:
+      - "8081:8080"
+    networks: [app-net]
+
+  frontend:
+    build: ./app
+    ports:
+      - "3000:80"
+    depends_on:
+      - claim-service
     networks: [app-net]
 
 volumes:
