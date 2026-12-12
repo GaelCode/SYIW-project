@@ -19,7 +19,7 @@ services:
   claim-service:
     build: ./services/claim-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
       BONITA_URL: http://bonita:8080
     ports:
       - "3001:3001"
@@ -31,7 +31,7 @@ services:
   policy-service:
     build: ./services/policy-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3002:3002"
     depends_on:
@@ -42,7 +42,7 @@ services:
   document-service:
     build: ./services/document-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3003:3003"
     depends_on:
@@ -53,7 +53,7 @@ services:
   payment-service:
     build: ./services/payment-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3005:3005"
     depends_on:
@@ -64,7 +64,7 @@ services:
   notification-service:
     build: ./services/notification-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3006:3006"
     depends_on:
@@ -75,7 +75,7 @@ services:
   compensation-service:
     build: ./services/compensation-service
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${POSTGRES_PASSWORD}@postgres:5432/claims
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3007:3007"
     depends_on:
@@ -96,11 +96,11 @@ services:
     image: bonitasoft/bonita
     environment:
       - DB_VENDOR=postgres
-      - DB_HOST=db
+      - DB_HOST=postgres
       - DB_PORT=5432
       - DB_NAME=${DB_NAME}
       - DB_USER=${DB_USER}
-      - DB_PASS=${DB_PASS}
+      - DB_PASS=${DB_PASSWORD}
       - BIZ_DB_NAME=${BIZ_DB_NAME}
       - BIZ_DB_USER=${BIZ_DB_USER}
       - BIZ_DB_PASS=${BIZ_DB_PASS}
