@@ -1,39 +1,160 @@
-# SYIW-project
+# SYIW-project — Traitement de sinistres d’assurance
 
-> Architecture cible. Les éléments marqués « à implémenter » ne sont pas encore fonctionnels.
+> **État actuel :** des fichiers Docker sont présents, mais les services métier ne sont pas encore codés. Les schémas ci-dessous décrivent **l’application cible**, pas une application déjà fonctionnelle. La version **Bonita 2024.3** est une hypothèse à aligner avec Bonita Studio.
 
-## Architecture retenue
+## 1. Comprendre l’application
+
+**Bonita est le chef d’orchestre. Chaque service est un spécialiste qui répond à une question précise. Docker ne fait que lancer et connecter ces programmes.**
+
+### Les utilisateurs
+
+| Acteur | Rôle |
+|---|---|
+| **Client** | Déclare un sinistre, envoie des documents, suit son dossier et reçoit les décisions. |
+| **Expert assurance, aussi relecteur des documents** | Vérifie les pièces fournies, examine le dossier dans Bonita, puis l’approuve ou le rejette. **Une seule personne assure ces deux rôles pour la démo.** |
+| **Agence d’identité et banque** | Partenaires **simulés**, appelés par les services ; ce ne sont pas des utilisateurs de l’application. |
+
+### Schéma des actions
 
 ```text
-SPA React -> nginx -> claim-service REST -> Bonita
-                |                              |
-                |                              +-> identity-soap (SOAP)
-                |                              +-> policy-service (REST)
-                |                              +-> document-service (REST)
-                |                              +-> compensation-service (GraphQL via HTTP)
-                |                              +-> payment-service (REST, banque simulée)
-                |                              +-> notification-service (REST)
-                |                              +-> fraud-service (gRPC ; adaptation Bonita à implémenter)
-
-claim-service et services métier -> postgres / claims
-Bonita -> bonita-postgres / bonita + business_data
+[Client]
+   |
+   | 1. Remplit la déclaration de sinistre
+   v
+[SPA React]
+   |
+   | 2. Envoie le formulaire en REST
+   v
+[claim-service]
+   |
+   | 3. Enregistre le sinistre dans PostgreSQL
+   | 4. Démarre une instance du processus
+   v
+[Bonita : chef d’orchestre]
+   |
+   |-- 5. identity-soap (SOAP) :
+   |      « Cette identité est-elle valide ? »
+   |
+   |-- 6. policy-service (REST) :
+   |      « Cette police est-elle valide et couvre-t-elle ce sinistre ? »
+   |
+   |-- 7. fraud-service (gRPC, liaison à coder) :
+   |      « Quel est le risque : LOW, MEDIUM ou HIGH ? »
+   |
+   |-- 8. Règle Bonita :
+   |      « Risque HIGH et montant élevé ? » -> rejet automatique
+   |
+   |-- 9. document-service + Client :
+   |      « Les documents requis sont-ils présents et valides ? »
+   |      -> validation par l’expert, qui est aussi relecteur
+   |
+   |-- 10. Même expert dans Bonita :
+   |       « Le dossier est-il approuvé ou rejeté ? »
+   |
+   |-- 11. compensation-service (GraphQL) :
+   |       « Quel montant doit être payé ? »
+   |
+   |-- 12. payment-service (REST) :
+   |       « La banque simulée autorise-t-elle le paiement ? »
+   |
+   '-- 13. notification-service (REST) :
+          « Le client est informé de la décision finale »
 ```
 
-- `claim-service` gère la soumission, le statut et l'historique ; le démarrage authentifié du processus Bonita reste à câbler dans son code.
-- Bonita orchestre le processus, les règles d'éligibilité, les tâches humaines (documents et expert), les rejets et les notifications, sans conteneurs supplémentaires pour ces activités.
-- Le BPMN de conception comporte les pools **Client, Assureur, Agence d'identité et Banque**. Le processus exécutable et ses message flows restent à valider dans Bonita.
-- Ports : frontend `3000`, claims `3001`, policies `3002`, documents `3003`, paiement `3005`, notifications `3006`, GraphQL `3007`, gRPC `50051`, Bonita `8080`, SOAP `8081`.
-- Compose retient **Bonita 2024.3 par hypothèse**, à aligner avec la version de Bonita Studio.
+À chaque étape, une réponse négative peut provoquer un rejet ou une suspension :
 
-## Changements Docker effectués
+```text
+réponse négative
+        ↓
+changer le statut du dossier
+        ↓
+appeler notification-service
+        ↓
+terminer le processus sans appeler les services suivants
+```
 
-- Les variables `PORT`, les `EXPOSE` et les mappings Compose sont alignés. Des healthchecks HTTP sont déclarés pour les API REST et le frontend ; les endpoints `/health` des API restent à implémenter.
-- Axis2 utilise désormais l'archive Apache. Le Dockerfile attend `identity-service.aar` dans `services/identity-soap/` et l'installe dans le webapp Axis2.
-- Bonita utilise `bonita:2024.3` et une base `bonita-postgres` séparée, avec `max_prepared_transactions=100` et la création de `business_data` par `db/bonita-init.sql`. Pour le prototype, les deux bases Bonita partagent un utilisateur technique et réutilisent `DB_PASSWORD` ; `TENANT_PASSWORD` sert au compte d’administration. Les anciennes variables `DB_NAME` et `BIZ_DB_*` ne pilotent plus Bonita.
-- `fraud-service` ne dépend plus de la base PostgreSQL applicative.
+Le client peut consulter son dossier à tout moment :
 
-## Reste à implémenter
+```text
+[Client] -> [SPA] -> [claim-service] -> [PostgreSQL]
+              « Montre-moi le statut et l’historique de mon dossier »
+```
 
-- Les sources Node/Vite, les lockfiles, les artefacts Prisma/proto et l'archive SOAP : les builds ne peuvent pas aboutir tant qu'ils sont absents.
-- La validation de la version et des identifiants Bonita, l'adaptateur REST vers gRPC, les endpoints `/health`, les migrations/seed et les routes nginx si la SPA appelle directement plusieurs APIs.
-- Sortir `.env` du Git et ajouter les fichiers `.dockerignore` appropries avant la livraison.
+### Exemple de parcours nominal
+
+```text
+Déclaration AUTO de 3 000 €
+→ SUBMITTED → identité valide → police valide → fraude LOW
+→ documents VALID → expert approuve → indemnisation de 2 700 €
+→ paiement simulé accepté → PAID → notification finale
+```
+
+Si l’identité est refusée : `SUBMITTED → REJECTED_IDENTITY → notification → fin`.
+
+## 2. Le but exact de chaque service
+
+| Élément | Appelé par | But et résultat produit |
+|---|---|---|
+| `frontend` | Client | Affiche la déclaration, l’envoi des documents, le suivi, l’historique et les notifications. |
+| `claim-service` | SPA, parfois Bonita | Crée le dossier, démarre Bonita et fournit son statut et son historique. Le suivi client fait partie de ce service. |
+| `identity-soap` | Bonita | Simule l’agence d’identité et retourne `verified: true/false`. |
+| `policy-service` | Bonita | Vérifie la validité de la police, sa couverture et ses règles : taux, franchise et plafond. |
+| `fraud-service` | Bonita via un adaptateur à coder | Analyse le sinistre et retourne un score ainsi qu’un risque `LOW`, `MEDIUM` ou `HIGH`. |
+| `document-service` | SPA et Bonita | Donne les pièces requises et retourne `VALID`, `INVALID` ou `MISSING`. |
+| `compensation-service` | Bonita, après accord de l’expert | Calcule le montant payable avec le plafond, le taux de couverture et la franchise. |
+| `payment-service` | Bonita | Simule la banque et retourne `authorized: true/false`, puis simule l’exécution du paiement. |
+| `notification-service` | Bonita ou `claim-service` | Enregistre les notifications et simule leur envoi au client à chaque étape importante. |
+| `bonita` | `claim-service` et l’expert, aussi relecteur | Ordonne les appels, attend les décisions humaines et applique les règles de rejet. |
+| `postgres` | Services métier | Conserve les sinistres, polices, documents, paiements, notifications et historiques. |
+| `bonita-postgres` | Bonita uniquement | Conserve les instances de processus, leurs étapes et leurs tâches humaines. |
+
+**Ports :** frontend `3000`, claims `3001`, policies `3002`, documents `3003`, paiement `3005`, notifications `3006`, GraphQL `3007`, gRPC `50051`, Bonita `8080`, SOAP `8081`.
+
+## 3. Tâches à effectuer, dans l’ordre
+
+### Phase 1 — Socle et données
+
+**Périmètre validé : `claim-service` et la base applicative.** Cette section ne liste plus que le travail restant.
+
+1. **Phase 2 — initialiser chaque autre service au moment de son implémentation** : `package.json`, lockfile, `tsconfig.json`, configuration des ports et de l’environnement, Dockerfile et `.dockerignore` adapté à son contexte. Ne pas créer de coquilles vides supplémentaires.
+2. **Phase 4 — aligner Bonita Studio et le runtime Compose** : confirmer la version exacte du Studio avant de figer l’image. La version `2024.3` reste une hypothèse.
+3. **Phases 5 et 6 — préparer une installation depuis une base vierge** : documenter puis automatiser `prisma migrate deploy` et `prisma db seed`, avec les adresses `localhost` hors Docker et `postgres` dans Compose, et tester la procédure dans un environnement propre.
+4. **Avant la livraison — traiter la dette des dépendances** : examiner les alertes `npm audit` restantes sur `effect` sans utiliser `npm audit fix --force`, puis documenter la correction ou le risque accepté.
+
+### Phase 2 — Implémenter et tester les services avant le workflow
+
+3. **`claim-service` en REST.** Implémenter `POST /api/claims`, `GET /api/claims/:id`, l’historique et `/health`. Valider les entrées, retourner des erreurs JSON et tester avec Postman. Le démarrage Bonita pourra être simulé jusqu’à la phase 4.
+4. **`policy-service` en REST.** Implémenter la consultation d’une police et la vérification `policyNumber + claimType + amount`. Tester une police valide, expirée, non couverte et plafonnée.
+5. **`identity-soap` en SOAP.** Écrire le WSDL de `verifyIdentity`, implémenter le service Java, générer `identity-service.aar` et le placer dans son contexte Docker. Tester le WSDL et une requête SOAP dans Postman.
+6. **`fraud-service` en gRPC.** Écrire `fraud.proto`, le RPC d’évaluation et les règles de score déterministes. Tester avec `grpcurl` ou le CLI, puis écrire l’adaptateur REST ou le connecteur permettant à Bonita d’obtenir le résultat.
+7. **`document-service` en REST.** Implémenter les documents requis par type de sinistre, l’envoi multipart et la validation simulée. Choisir le stockage des fichiers et tester les cas valide, invalide et manquant.
+8. **`compensation-service` en GraphQL.** Écrire le schéma, le resolver et le calcul `max(0, min(montant réclamé, plafond) × taux − franchise)`. Tester dans GraphiQL, y compris le plafonnement.
+9. **`payment-service` en REST.** Implémenter l’autorisation et l’exécution simulées, avec des règles déterministes de refus. Tester les cas accepté et refusé.
+10. **`notification-service` en REST.** Implémenter la création et la consultation des notifications, leur persistance et la simulation d’envoi. Tester chaque template utilisé par le workflow.
+
+**À la fin de cette phase, chaque service doit démarrer seul, exposer `/health` lorsque c’est applicable et posséder ses tests et sa documentation d’API.**
+
+### Phase 3 — Interface client
+
+11. **Développer la SPA React/Vite.** Créer les pages de déclaration, d’envoi des documents et de suivi avec chronologie et notifications. Ajouter les routes nginx ou gérer CORS si le navigateur appelle plusieurs services, puis tester le build frontend.
+
+### Phase 4 — Workflow Bonita
+
+12. **Concevoir et déployer le processus.** Dans la version de Studio alignée, créer les pools **Client, Assureur, Agence d’identité et Banque**, les interactions entre partenaires et les passerelles requises. Ajouter les connecteurs REST, SOAP, GraphQL et gRPC via l’adaptateur, les tâches humaines de relecture et d’expertise confiées au même utilisateur, ainsi que le sous-processus de notification.
+13. **Relier Bonita à l’application.** Authentifier `claim-service` auprès de Bonita, démarrer une instance à chaque déclaration et mettre à jour le statut ainsi que l’historique après chaque étape. Déployer le processus `.bos` et vérifier que le même utilisateur peut effectuer la relecture des documents puis la décision d’expertise.
+
+### Phase 5 — Intégration et exécution complète
+
+14. **Tester tous les parcours de bout en bout.** Vérifier au minimum : chemin nominal jusqu’à `PAID`, rejet d’identité, rejet de police, rejet pour fraude, documents manquants/invalides, rejet de l’expert, refus de paiement et indemnisation plafonnée.
+15. **Valider toute la plateforme Docker.** Ajouter les sources et artefacts manquants, construire toutes les images, démarrer Compose, exécuter migrations et seed, déployer Bonita et vérifier les healthchecks. Tester la procédure depuis un environnement propre, pas seulement depuis votre poste.
+16. **Ajouter les bonus seulement après le chemin nominal.** Connecteur de base Bonita, sous-processus, gestion d’erreurs, suspension de cas et timer de documents, si le temps le permet.
+
+### Phase 6 — Documentation, démonstration et rendu
+
+17. **Finaliser les API et leurs tests.** Réunir Swagger/OpenAPI pour REST, le WSDL pour SOAP, le `.proto` pour gRPC, GraphiQL pour GraphQL et une collection Postman avec assertions. Conserver les commandes `grpcurl` utilisées.
+18. **Préparer la démonstration de 20 minutes.** Répéter les scénarios, montrer le BPMN, le portail Bonita, les quatre protocoles et le suivi client. Prévoir une solution de secours en cas de problème Docker.
+19. **Préparer la livraison.** Rédiger `readme.txt` avec les commandes réellement testées, les identifiants de démonstration et l’ordre de démarrage. Remplir honnêtement le bulletin, créer les slides, sortir `.env` du Git, puis produire l’unique ZIP à déposer sur Moodle après la présentation.
+
+## 4. Priorité
+
+**Services → tests d’API → frontend → workflow Bonita → intégration complète → démonstration et livraison.** Ne pas commencer par les fonctions bonus tant que le parcours nominal n’est pas exécutable de bout en bout.

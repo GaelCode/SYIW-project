@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ClaimType {
+  AUTO
+  HOME
+  HEALTH
+  TRAVEL
+}
+
+enum FraudRisk {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  REJECTED_IDENTITY
+  REJECTED_POLICY
+  REJECTED_FRAUD_RISK
+  AWAITING_DOCUMENTS
+  SUSPENDED
+  REJECTED_DOCUMENTS
+  REJECTED_EXPERT
+  REJECTED_PAYMENT
+  APPROVED
+  PAID
+}
+
+enum DocumentStatus {
+  PENDING
+  VALID
+  INVALID
+  MISSING
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  REJECTED
+  PAID
+}
+
+enum NotificationChannel {
+  EMAIL
+}
+
+model Claim {
+  id            String         @id @default(uuid()) @db.Uuid
+  customerId    String
+  firstName     String
+  lastName      String
+  email         String
+  policyNumber  String
+  claimType     ClaimType
+  claimedAmount Decimal        @db.Decimal(12, 2)
+  description   String         @db.VarChar(500)
+  status        ClaimStatus    @default(SUBMITTED)
+  fraudRisk     FraudRisk?
+  fraudScore    Int?
+  payableAmount Decimal?       @db.Decimal(12, 2)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  history       ClaimHistory[]
+  documents     Document[]
+  payment       Payment?
+  notifications Notification[]
+
+  @@index([customerId])
+  @@index([policyNumber])
+  @@map("claims")
+}
+
+model ClaimHistory {
+  id        String      @id @default(uuid()) @db.Uuid
+  claimId   String      @db.Uuid
+  claim     Claim       @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  step      String
+  status    ClaimStatus
+  comment   String?
+  createdAt DateTime    @default(now())
+
+  @@index([claimId])
+  @@map("claim_history")
+}
+
+model Policy {
+  policyNumber String           @id
+  holder       String
+  valid        Boolean          @default(true)
+  expiryDate   DateTime         @db.Date
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  coverages    PolicyCoverage[]
+
+  @@map("policies")
+}
+
+model PolicyCoverage {
+  id           String    @id @default(uuid()) @db.Uuid
+  policyNumber String
+  policy       Policy    @relation(fields: [policyNumber], references: [policyNumber], onDelete: Cascade)
+  claimType    ClaimType
+  covered      Boolean   @default(true)
+  coverageRate Decimal   @db.Decimal(5, 4)
+  deductible   Decimal   @default(0) @db.Decimal(12, 2)
+  maxAmount    Decimal   @db.Decimal(12, 2)
+
+  @@unique([policyNumber, claimType])
+  @@map("policy_coverages")
+}
+
+model Document {
+  id        String         @id @default(uuid()) @db.Uuid
+  claimId   String         @db.Uuid
+  claim     Claim          @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  name      String
+  fileName  String?
+  mimeType  String?
+  size      Int?
+  status    DocumentStatus @default(PENDING)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([claimId])
+  @@map("documents")
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  claimId       String        @unique @db.Uuid
+  claim         Claim         @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  amount        Decimal       @db.Decimal(12, 2)
+  iban          String
+  authorized    Boolean       @default(false)
+  transactionId String?       @unique
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@map("payments")
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  claimId   String              @db.Uuid
+  claim     Claim               @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  channel   NotificationChannel @default(EMAIL)
+  template  String
+  message   String              @db.Text
+  createdAt DateTime            @default(now())
+  sentAt    DateTime?
+
+  @@index([claimId])
+  @@map("notifications")
+}

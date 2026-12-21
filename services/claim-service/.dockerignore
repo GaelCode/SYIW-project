@@ -1,0 +1,8 @@
+# Dépendances et artefacts locaux
+node_modules
+dist
+src/generated
+
+# Secrets et fichiers locaux
+.env
+*.log
