@@ -13,14 +13,35 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d claims"]
       interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [app-net]
+
+  bonita-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${BONITA_DB_USER:-bonita}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: bonita
+    command: ["postgres", "-c", "max_prepared_transactions=100"]
+    volumes:
+      - bonita-pgdata:/var/lib/postgresql/data
+      - ./db/bonita-init.sql:/docker-entrypoint-initdb.d/01-business-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BONITA_DB_USER:-bonita} -d bonita"]
+      interval: 5s
+      timeout: 3s
       retries: 10
     networks: [app-net]
 
   claim-service:
     build: ./services/claim-service
     environment:
+      PORT: "3001"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
       BONITA_URL: http://bonita:8080
+      BONITA_USERNAME: ${BONITA_RUNTIME_ADMIN_USERNAME:-tech_user}
+      BONITA_PASSWORD: ${TENANT_PASSWORD}
     ports:
       - "3001:3001"
     depends_on:
@@ -31,6 +52,7 @@ services:
   policy-service:
     build: ./services/policy-service
     environment:
+      PORT: "3002"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3002:3002"
@@ -42,6 +64,7 @@ services:
   document-service:
     build: ./services/document-service
     environment:
+      PORT: "3003"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3003:3003"
@@ -53,6 +76,7 @@ services:
   payment-service:
     build: ./services/payment-service
     environment:
+      PORT: "3005"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3005:3005"
@@ -64,6 +88,7 @@ services:
   notification-service:
     build: ./services/notification-service
     environment:
+      PORT: "3006"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3006:3006"
@@ -75,6 +100,7 @@ services:
   compensation-service:
     build: ./services/compensation-service
     environment:
+      PORT: "3007"
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/claims
     ports:
       - "3007:3007"
@@ -85,29 +111,30 @@ services:
 
   fraud-service:
     build: ./services/fraud-service
+    environment:
+      PORT: "50051"
     ports:
       - "50051:50051"
-    depends_on:
-      postgres:
-        condition: service_healthy
     networks: [app-net]
 
   bonita:
-    image: bonitasoft/bonita
+    image: bonita:2024.3
     environment:
       - DB_VENDOR=postgres
-      - DB_HOST=postgres
+      - DB_HOST=bonita-postgres
       - DB_PORT=5432
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
+      - DB_NAME=bonita
+      - DB_USER=${BONITA_DB_USER:-bonita}
       - DB_PASS=${DB_PASSWORD}
-      - BIZ_DB_NAME=${BIZ_DB_NAME}
-      - BIZ_DB_USER=${BIZ_DB_USER}
-      - BIZ_DB_PASS=${BIZ_DB_PASS}
+      - BIZ_DB_NAME=business_data
+      - BIZ_DB_USER=${BONITA_DB_USER:-bonita}
+      - BIZ_DB_PASS=${DB_PASSWORD}
+      - BONITA_RUNTIME_ADMIN_USERNAME=${BONITA_RUNTIME_ADMIN_USERNAME:-tech_user}
+      - BONITA_RUNTIME_ADMIN_PASSWORD=${TENANT_PASSWORD}
+      - PLATFORM_LOGIN=${PLATFORM_LOGIN:-pfadmin}
       - PLATFORM_PASSWORD=${PLATFORM_PASSWORD}
-      - TENANT_PASSWORD=${TENANT_PASSWORD}
     depends_on:
-      postgres:
+      bonita-postgres:
         condition: service_healthy
     ports:
       - "8080:8080"
@@ -124,11 +151,13 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - claim-service
+      claim-service:
+        condition: service_healthy
     networks: [app-net]
 
 volumes:
   pgdata:
+  bonita-pgdata:
 networks:
   app-net:
     driver: bridge
