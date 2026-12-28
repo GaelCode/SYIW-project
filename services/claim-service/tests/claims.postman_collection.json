@@ -1,0 +1,224 @@
+{
+  "info": {
+    "name": "Sinistres — API REST",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    }
+  ],
+  "item": [
+    {
+      "name": "Santé",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Déclarer un sinistre",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"1\",\n  \"firstName\": \"Capitaine\",\n  \"lastName\": \"Haddock\",\n  \"email\": \"test@test.test\",\n  \"policyNumber\": \"POL-1234\",\n  \"claimType\": \"AUTO\",\n  \"claimedAmount\": 3000,\n  \"description\": \"Collision\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const claim = pm.response.json();",
+              "pm.test(\"Soumission\", () => pm.expect(claim.status).to.eql(\"SUBMITTED\"));",
+              "pm.collectionVariables.set(\"claimId\", claim.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consulter le dossier",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Dossier enregistré\", () => {",
+              "  const claim = pm.response.json();",
+              "  pm.expect(claim.id).to.eql(pm.collectionVariables.get(\"claimId\"));",
+              "  pm.expect(Number(claim.claimedAmount)).to.eql(3000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consulter son historique",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Première étape enregistrée\", () => {",
+              "  const history = pm.response.json();",
+              "  pm.expect(history).to.have.lengthOf(1);",
+              "  pm.expect(history[0]).to.include({ step: \"SUBMISSION\", status: \"SUBMITTED\", claimId: pm.collectionVariables.get(\"claimId\") });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refuser un montant négatif",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"1\",\n  \"firstName\": \"Capitaine\",\n  \"lastName\": \"Haddock\",\n  \"email\": \"test@test.test\",\n  \"policyNumber\": \"POL-1234\",\n  \"claimType\": \"AUTO\",\n  \"claimedAmount\": -1,\n  \"description\": \"Collision\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Erreur JSON\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refuser un champ manquant",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Capitaine\",\n  \"lastName\": \"Haddock\",\n  \"email\": \"test@test.test\",\n  \"policyNumber\": \"POL-1234\",\n  \"claimType\": \"AUTO\",\n  \"claimedAmount\": 3000,\n  \"description\": \"Collision\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Erreur JSON\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Identifiant mal formé",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/abc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Erreur JSON\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dossier inconnu",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/ffffffff-ffff-ffff-ffff-ffffffffffff"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Erreur JSON\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Historique inconnu",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/ffffffff-ffff-ffff-ffff-ffffffffffff/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Erreur JSON\", () => pm.expect(pm.response.json().error).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

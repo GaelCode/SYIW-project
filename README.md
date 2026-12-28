@@ -110,6 +110,16 @@ Si l’identité est refusée : `SUBMITTED → REJECTED_IDENTITY → notificatio
 
 **Ports :** frontend `3000`, claims `3001`, policies `3002`, documents `3003`, paiement `3005`, notifications `3006`, GraphQL `3007`, gRPC `50051`, Bonita `8080`, SOAP `8081`.
 
+Pour tester le service de sinistres, importer la [collection Postman](services/claim-service/tests/claims.postman_collection.json) et lancer la collection dans l’ordre. Elle utilise `http://localhost:3001` par défaut et nécessite une base applicative migrée.
+
+Sous Linux, on peut aussi exécuter cette collection avec Newman depuis la racine du projet, une fois `claim-service` et PostgreSQL démarrés. Chaque exécution crée un sinistre de test dans la base locale.
+
+```bash
+docker run --rm --network host \
+  -v "$PWD/services/claim-service/tests:/etc/newman:ro" \
+  postman/newman:alpine run claims.postman_collection.json
+```
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
