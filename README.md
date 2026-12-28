@@ -133,7 +133,6 @@ docker run --rm --network host \
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-4. **`policy-service` en REST.** Implémenter la consultation d’une police et la vérification `policyNumber + claimType + amount`. Tester une police valide, expirée, non couverte et plafonnée.
 5. **`identity-soap` en SOAP.** Écrire le WSDL de `verifyIdentity`, implémenter le service Java, générer `identity-service.aar` et le placer dans son contexte Docker. Tester le WSDL et une requête SOAP dans Postman.
 6. **`fraud-service` en gRPC.** Écrire `fraud.proto`, le RPC d’évaluation et les règles de score déterministes. Tester avec `grpcurl` ou le CLI, puis écrire l’adaptateur REST ou le connecteur permettant à Bonita d’obtenir le résultat.
 7. **`document-service` en REST.** Implémenter les documents requis par type de sinistre, l’envoi multipart et la validation simulée. Choisir le stockage des fichiers et tester les cas valide, invalide et manquant.
