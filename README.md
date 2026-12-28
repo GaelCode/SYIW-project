@@ -110,15 +110,53 @@ Si l’identité est refusée : `SUBMITTED → REJECTED_IDENTITY → notificatio
 
 **Ports :** frontend `3000`, claims `3001`, policies `3002`, documents `3003`, paiement `3005`, notifications `3006`, GraphQL `3007`, gRPC `50051`, Bonita `8080`, SOAP `8081`.
 
-Pour tester le service de sinistres, importer la [collection Postman](services/claim-service/tests/claims.postman_collection.json) et lancer la collection dans l’ordre. Elle utilise `http://localhost:3001` par défaut et nécessite une base applicative migrée.
+### Tester les services en local
 
-Sous Linux, on peut aussi exécuter cette collection avec Newman depuis la racine du projet, une fois `claim-service` et PostgreSQL démarrés. Chaque exécution crée un sinistre de test dans la base locale.
+Lancer les commandes depuis la racine du projet sous Linux, avec les services concernés démarrés. Les collections peuvent aussi être importées dans Postman et exécutées dans l’ordre.
+
+#### Sinistres — `claim-service`
+
+La [collection des sinistres](services/claim-service/tests/claims.postman_collection.json) utilise le port `3001` et nécessite une base PostgreSQL migrée. Chaque exécution crée un sinistre de test et relit son dossier et son historique.
 
 ```bash
 docker run --rm --network host \
   -v "$PWD/services/claim-service/tests:/etc/newman:ro" \
   postman/newman:alpine run claims.postman_collection.json
 ```
+
+Newman doit afficher 9 requêtes, 17 assertions et 0 échec.
+
+#### Contrats — `policy-service`
+
+Les quatre contrats du [jeu de démonstration](services/claim-service/prisma/seed.ts) doivent être chargés dans PostgreSQL. Cette boucle vérifie la couverture d’un sinistre automobile de 7 000 € pour chaque contrat.
+
+```bash
+for contrat in POL-100001 POL-100002 POL-100003 POL-100004; do
+  curl -sS -w '\nHTTP %{http_code}\n\n' \
+    "http://localhost:3002/api/policies/$contrat/coverage?claimType=AUTO&amount=7000"
+done
+```
+
+Les quatre appels doivent renvoyer HTTP 200. Comparer les champs du JSON aux valeurs attendues.
+
+| Contrat | Cas | `policyValid` | `typeCovered` | `eligibleAmount` |
+|---|---|---|---|---|
+| POL-100001 | Contrat valide, sinistre couvert | true | true | "7000" |
+| POL-100002 | Contrat expiré | false | true | "0" |
+| POL-100003 | Couverture AUTO exclue | true | false | "0" |
+| POL-100004 | Plafond de 5 000 € | true | true | "5000.00" |
+
+#### Identité — `identity-soap`
+
+La [collection SOAP](services/identity-soap/tests/identity.postman_collection.json) utilise le port `8081`. Elle vérifie que le WSDL publie `verifyIdentity`, puis envoie deux demandes. Pour l’identifiant `1`, Capitaine Haddock doit obtenir `verified=true` et Capitaine Tournesol `verified=false`.
+
+```bash
+docker run --rm --network host \
+  -v "$PWD/services/identity-soap/tests:/etc/newman:ro" \
+  postman/newman:alpine run identity.postman_collection.json
+```
+
+Newman doit afficher 3 requêtes, 6 assertions et 0 échec.
 
 ## 3. Tâches à effectuer, dans l’ordre
 
@@ -133,7 +171,6 @@ docker run --rm --network host \
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-5. **`identity-soap` en SOAP.** Écrire le WSDL de `verifyIdentity`, implémenter le service Java, générer `identity-service.aar` et le placer dans son contexte Docker. Tester le WSDL et une requête SOAP dans Postman.
 6. **`fraud-service` en gRPC.** Écrire `fraud.proto`, le RPC d’évaluation et les règles de score déterministes. Tester avec `grpcurl` ou le CLI, puis écrire l’adaptateur REST ou le connecteur permettant à Bonita d’obtenir le résultat.
 7. **`document-service` en REST.** Implémenter les documents requis par type de sinistre, l’envoi multipart et la validation simulée. Choisir le stockage des fichiers et tester les cas valide, invalide et manquant.
 8. **`compensation-service` en GraphQL.** Écrire le schéma, le resolver et le calcul `max(0, min(montant réclamé, plafond) × taux − franchise)`. Tester dans GraphiQL, y compris le plafonnement.

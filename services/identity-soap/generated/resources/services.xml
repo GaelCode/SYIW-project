@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- This file was auto-generated from WSDL -->
+<!-- by the Apache Axis2 version: 1.7.9  Built on : Nov 16, 2018 (12:05:37 GMT) -->
+<serviceGroup>
+    <service name="IdentityService">
+        <messageReceivers>
+            <messageReceiver mep="http://www.w3.org/ns/wsdl/in-out" class="fr.syiw.identity.IdentityServiceMessageReceiverInOut"/>
+        </messageReceivers>
+        <parameter name="ServiceClass">fr.syiw.identity.IdentityServiceSkeleton</parameter>
+        <parameter name="useOriginalwsdl">true</parameter>
+        <parameter name="modifyUserWSDLPortAddress">true</parameter>
+        <operation name="verifyIdentity" mep="http://www.w3.org/ns/wsdl/in-out" namespace="urn:syiw:identity">
+            <actionMapping>urn:syiw:identity:verifyIdentity</actionMapping>
+            <outputActionMapping>urn:syiw:identity:IdentityPortType:verifyIdentityResponse</outputActionMapping>
+        </operation>
+    </service>
+</serviceGroup>

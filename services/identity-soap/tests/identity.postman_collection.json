@@ -1,0 +1,101 @@
+{
+  "info": {
+    "name": "Identité — API SOAP",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "serviceUrl",
+      "value": "http://localhost:8081/axis2/services/IdentityService"
+    }
+  ],
+  "item": [
+    {
+      "name": "Lire le contrat WSDL",
+      "request": {
+        "method": "GET",
+        "url": "{{serviceUrl}}?wsdl"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Le WSDL répond HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Le WSDL déclare verifyIdentity', () => {",
+              "  pm.expect(pm.response.text()).to.match(/<(?:[\\w.-]+:)?operation\\b[^>]*\\bname=[\"']verifyIdentity[\"']/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reconnaître Capitaine Haddock",
+      "request": {
+        "method": "POST",
+        "url": "{{serviceUrl}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/xml; charset=utf-8"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "\"urn:syiw:identity:verifyIdentity\""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:id=\"urn:syiw:identity\">\n  <soap:Body>\n    <id:verifyIdentity>\n      <id:customerId>1</id:customerId>\n      <id:firstName>Capitaine</id:firstName>\n      <id:lastName>Haddock</id:lastName>\n    </id:verifyIdentity>\n  </soap:Body>\n</soap:Envelope>"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Identité reconnue', () => pm.expect(pm.response.text()).to.match(/<(?:[\\w.-]+:)?verified\\b[^>]*>\\s*true\\s*<\\//));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refuser Capitaine Tournesol",
+      "request": {
+        "method": "POST",
+        "url": "{{serviceUrl}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "text/xml; charset=utf-8"
+          },
+          {
+            "key": "SOAPAction",
+            "value": "\"urn:syiw:identity:verifyIdentity\""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:id=\"urn:syiw:identity\">\n  <soap:Body>\n    <id:verifyIdentity>\n      <id:customerId>1</id:customerId>\n      <id:firstName>Capitaine</id:firstName>\n      <id:lastName>Tournesol</id:lastName>\n    </id:verifyIdentity>\n  </soap:Body>\n</soap:Envelope>"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Identité refusée', () => pm.expect(pm.response.text()).to.match(/<(?:[\\w.-]+:)?verified\\b[^>]*>\\s*false\\s*<\\//));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

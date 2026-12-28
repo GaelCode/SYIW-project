@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:syiw:identity"
+    targetNamespace="urn:syiw:identity"
+    name="IdentityService">
+
+  <wsdl:types>
+    <xs:schema targetNamespace="urn:syiw:identity"
+               elementFormDefault="qualified">
+      <xs:element name="verifyIdentity">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="customerId" type="xs:string"/>
+            <xs:element name="firstName" type="xs:string"/>
+            <xs:element name="lastName" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+
+      <xs:element name="verifyIdentityResponse">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="verified" type="xs:boolean"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+
+  <wsdl:message name="VerifyIdentityRequest">
+    <wsdl:part name="parameters" element="tns:verifyIdentity"/>
+  </wsdl:message>
+
+  <wsdl:message name="VerifyIdentityResponse">
+    <wsdl:part name="parameters" element="tns:verifyIdentityResponse"/>
+  </wsdl:message>
+
+  <wsdl:portType name="IdentityPortType">
+    <wsdl:operation name="verifyIdentity">
+      <wsdl:input message="tns:VerifyIdentityRequest"/>
+      <wsdl:output message="tns:VerifyIdentityResponse"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="IdentitySoapBinding" type="tns:IdentityPortType">
+    <soap:binding style="document"
+                  transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="verifyIdentity">
+      <soap:operation soapAction="urn:syiw:identity:verifyIdentity"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="IdentityService">
+    <wsdl:port name="IdentitySoapPort" binding="tns:IdentitySoapBinding">
+      <soap:address location="http://localhost:8081/axis2/services/IdentityService"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>
