@@ -315,6 +315,47 @@ curl -sS -X POST -w '\nHTTP %{http_code}\n' "$payment_url/$refused_id/execute"
 
 Les deux appels sur le paiement autorisé doivent renvoyer HTTP 200, le statut `PAID` et **le même `transactionId`**. L’exécution du paiement refusé doit renvoyer HTTP 409 avec le statut `REJECTED`.
 
+#### Notifications — `notification-service`
+
+Avec une base PostgreSQL migrée, démarrer les deux services depuis la racine du projet. Ce scénario Bash utilise Python 3 pour lire le JSON. Il crée un sinistre dédié et simule un envoi par modèle, y compris pour les différentes issues possibles d’un même dossier.
+
+```bash
+docker compose up -d --build --wait claim-service notification-service
+```
+
+```bash
+(
+  set -euo pipefail
+  claim_id=$(curl -fsS http://localhost:3001/api/claims \
+    -H 'Content-Type: application/json' \
+    -d '{"customerId":"1","firstName":"Capitaine","lastName":"Haddock","email":"test@example.test","policyNumber":"POL-100004","claimType":"AUTO","claimedAmount":7000,"description":"Test des 11 notifications"}' \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+  url="http://localhost:3006/api/claims/$claim_id/notifications"
+
+  templates=(SUBMITTED REJECTED_IDENTITY REJECTED_POLICY REJECTED_FRAUD_RISK
+    AWAITING_DOCUMENTS SUSPENDED REJECTED_DOCUMENTS REJECTED_EXPERT
+    REJECTED_PAYMENT APPROVED PAID)
+
+  for template in "${templates[@]}"; do
+    code=$(curl -sS -o /dev/null -w '%{http_code}' "$url" \
+      -H 'Content-Type: application/json' -d "{\"template\":\"$template\"}")
+    echo "$template : HTTP $code"
+    [[ $code == 201 ]] || exit 1
+  done
+
+  curl -fsS "$url" | python3 -c '
+import json, sys
+rows = json.load(sys.stdin)
+assert sorted(row["template"] for row in rows) == sorted(sys.argv[2:])
+assert all(row["claimId"] == sys.argv[1] and row["channel"] == "EMAIL"
+           and row["sentAt"] and row["message"] for row in rows)
+print(f"{len(rows)} notifications relues pour le dossier {sys.argv[1]}")
+' "$claim_id" "${templates[@]}"
+)
+```
+
+Résultat attendu : onze créations HTTP 201, puis onze notifications relues sur le même dossier, une par modèle. Le modèle `REJECTED_PAYMENT` correspond au refus du paiement et `PAID` à son exécution.
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -327,8 +368,6 @@ Les deux appels sur le paiement autorisé doivent renvoyer HTTP 200, le statut `
 4. **Avant la livraison — traiter la dette des dépendances** : examiner les alertes `npm audit` restantes sur `effect` sans utiliser `npm audit fix --force`, puis documenter la correction ou le risque accepté.
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
-
-10. **`notification-service` en REST.** Implémenter la création et la consultation des notifications, leur persistance et la simulation d’envoi. Tester chaque template utilisé par le workflow.
 
 **À la fin de cette phase, chaque service doit démarrer seul, exposer `/health` lorsque c’est applicable et posséder ses tests et sa documentation d’API.**
 
