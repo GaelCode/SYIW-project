@@ -275,6 +275,46 @@ query TesterFranchise {
 }
 ```
 
+#### Paiements — `payment-service`
+
+Depuis la racine du projet, démarrer les services avec une base PostgreSQL migrée. Exécuter les deux blocs suivants dans le même terminal Bash. Chaque essai crée deux sinistres distincts et simule un paiement de 3 500 € par sinistre.
+
+```bash
+docker compose up -d --build --wait claim-service payment-service
+payment_url=http://localhost:3005/api/payments
+
+for compte in DEMO-OK DEMO-REFUS; do
+  claim_id=$(curl -fsS http://localhost:3001/api/claims \
+    -H 'Content-Type: application/json' \
+    -d '{"customerId":"1","firstName":"Capitaine","lastName":"Haddock","email":"test@example.test","policyNumber":"POL-100004","claimType":"AUTO","claimedAmount":7000,"description":"Test du paiement"}' \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])') || break
+
+  decision=$(curl -fsS "$payment_url/authorize" \
+    -H 'Content-Type: application/json' \
+    -d "{\"claimId\":\"$claim_id\",\"amount\":\"3500.00\",\"iban\":\"$compte\"}") || break
+  echo "$compte : $decision"
+  payment_id=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' <<< "$decision") || break
+  if [[ $compte == DEMO-OK ]]; then
+    authorized_id=$payment_id
+  else
+    refused_id=$payment_id
+  fi
+done
+```
+
+Les deux créations renvoient HTTP 201. Vérifier `authorized: true` et `AUTHORIZED` pour DEMO-OK, puis `authorized: false` et `REJECTED` pour DEMO-REFUS. Le bloc conserve les identifiants des **paiements** pour les appels d’exécution.
+
+```bash
+for essai in 1 2; do
+  echo "Exécution du paiement autorisé, appel $essai"
+  curl -sS -X POST -w '\nHTTP %{http_code}\n' "$payment_url/$authorized_id/execute"
+done
+
+curl -sS -X POST -w '\nHTTP %{http_code}\n' "$payment_url/$refused_id/execute"
+```
+
+Les deux appels sur le paiement autorisé doivent renvoyer HTTP 200, le statut `PAID` et **le même `transactionId`**. L’exécution du paiement refusé doit renvoyer HTTP 409 avec le statut `REJECTED`.
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -288,7 +328,6 @@ query TesterFranchise {
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-9. **`payment-service` en REST.** Implémenter l’autorisation et l’exécution simulées, avec des règles déterministes de refus. Tester les cas accepté et refusé.
 10. **`notification-service` en REST.** Implémenter la création et la consultation des notifications, leur persistance et la simulation d’envoi. Tester chaque template utilisé par le workflow.
 
 **À la fin de cette phase, chaque service doit démarrer seul, exposer `/health` lorsque c’est applicable et posséder ses tests et sa documentation d’API.**
