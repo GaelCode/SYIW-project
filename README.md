@@ -235,6 +235,46 @@ curl -i -X POST "$docs_url/validate"
 
 La validation simulée examine le dépôt le plus récent de chaque pièce requise. Elle vérifie que le contenu est non vide et que sa longueur en base correspond à la taille enregistrée.
 
+#### Indemnisation — `compensation-service`
+
+```bash
+docker compose up -d --build --wait compensation-service
+```
+
+Ouvrir [GraphiQL](http://localhost:3007/graphql) et exécuter chaque requête séparément. Les deux exemples utilisent les conditions de `POL-100004` (plafond de 5 000 €, taux de 80 %, franchise de 500 €).
+
+**Montant plafonné.** Sur 7 000 € déclarés, le service retient 5 000 €, applique le taux puis déduit la franchise. La réponse attendue contient `eligibleAmount: "5000.00"` et `payableAmount: "3500.00"`.
+
+```graphql
+query TesterContratPlafonne {
+  calculateCompensation(input: {
+    claimedAmount: "7000.00"
+    maxAmount: "5000.00"
+    coverageRate: "0.8000"
+    deductible: "500.00"
+  }) {
+    eligibleAmount
+    payableAmount
+  }
+}
+```
+
+**Franchise supérieure au montant couvert.** Sur 100 € déclarés, les 80 € couverts sont inférieurs à la franchise. La réponse attendue contient `eligibleAmount: "100.00"` et `payableAmount: "0.00"`.
+
+```graphql
+query TesterFranchise {
+  calculateCompensation(input: {
+    claimedAmount: "100.00"
+    maxAmount: "5000.00"
+    coverageRate: "0.8000"
+    deductible: "500.00"
+  }) {
+    eligibleAmount
+    payableAmount
+  }
+}
+```
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -248,7 +288,6 @@ La validation simulée examine le dépôt le plus récent de chaque pièce requi
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-8. **`compensation-service` en GraphQL.** Écrire le schéma, le resolver et le calcul `max(0, min(montant réclamé, plafond) × taux − franchise)`. Tester dans GraphiQL, y compris le plafonnement.
 9. **`payment-service` en REST.** Implémenter l’autorisation et l’exécution simulées, avec des règles déterministes de refus. Tester les cas accepté et refusé.
 10. **`notification-service` en REST.** Implémenter la création et la consultation des notifications, leur persistance et la simulation d’envoi. Tester chaque template utilisé par le workflow.
 
