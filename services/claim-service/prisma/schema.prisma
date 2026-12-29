@@ -125,6 +125,7 @@ model Document {
   fileName  String?
   mimeType  String?
   size      Int?
+  content   Bytes?
   status    DocumentStatus @default(PENDING)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt

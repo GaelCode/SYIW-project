@@ -194,6 +194,47 @@ curl -i http://localhost:3004/api/fraud/evaluate \
 
 La réponse attendue est HTTP 200 avec `{"fraudScore":20,"fraudRisk":"LOW"}`.
 
+#### Documents — `document-service`
+
+La base PostgreSQL doit contenir la migration qui ajoute `documents.content` (type `BYTEA`). Exécuter les blocs dans le même terminal. Chaque essai crée un sinistre AUTO distinct et conserve ses pièces en base.
+
+```bash
+docker compose up -d --build --wait claim-service document-service
+curl -i http://localhost:3003/health
+curl -i http://localhost:3003/api/documents/requirements/AUTO
+curl -i http://localhost:3003/api/documents/requirements/INCONNU
+```
+
+Les deux premiers appels renvoient HTTP 200. Pour AUTO, les pièces requises sont `constat` et `photo_degats`. Le type inconnu renvoie HTTP 400.
+
+```bash
+claim_id=$(curl -fsS http://localhost:3001/api/claims \
+  -H 'Content-Type: application/json' \
+  -d '{"customerId":"1","firstName":"Capitaine","lastName":"Haddock","email":"test@example.test","policyNumber":"POL-1234","claimType":"AUTO","claimedAmount":3000,"description":"Test des pièces AUTO"}' \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+docs_url="http://localhost:3003/api/claims/$claim_id/documents"
+```
+
+Chaque dépôt multipart accepte un fichier de 5 Mo maximum et renvoie HTTP 201 avec le statut `PENDING`. Chaque appel à `validate` renvoie HTTP 200 avec le résultat global et le détail par pièce.
+
+```bash
+# MISSING : déposer le constat seul. Il est valide, mais la photo manque.
+printf 'Collision de Haddock\n' | curl -i "$docs_url" \
+  -F 'documentType=constat' -F 'file=@-;filename=constat.txt'
+curl -i -X POST "$docs_url/validate"
+
+# INVALID : déposer une photo vide.
+curl -i "$docs_url" -F 'documentType=photo_degats' -F 'file=@/dev/null;filename=vide.jpg'
+curl -i -X POST "$docs_url/validate"
+
+# VALID : adapter ce chemin à une image locale non vide de moins de 5 Mo.
+photo="$HOME/Images/haddock.jpg"
+curl -i "$docs_url" -F 'documentType=photo_degats' -F "file=@$photo"
+curl -i -X POST "$docs_url/validate"
+```
+
+La validation simulée examine le dépôt le plus récent de chaque pièce requise. Elle vérifie que le contenu est non vide et que sa longueur en base correspond à la taille enregistrée.
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -207,7 +248,6 @@ La réponse attendue est HTTP 200 avec `{"fraudScore":20,"fraudRisk":"LOW"}`.
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-7. **`document-service` en REST.** Implémenter les documents requis par type de sinistre, l’envoi multipart et la validation simulée. Choisir le stockage des fichiers et tester les cas valide, invalide et manquant.
 8. **`compensation-service` en GraphQL.** Écrire le schéma, le resolver et le calcul `max(0, min(montant réclamé, plafond) × taux − franchise)`. Tester dans GraphiQL, y compris le plafonnement.
 9. **`payment-service` en REST.** Implémenter l’autorisation et l’exécution simulées, avec des règles déterministes de refus. Tester les cas accepté et refusé.
 10. **`notification-service` en REST.** Implémenter la création et la consultation des notifications, leur persistance et la simulation d’envoi. Tester chaque template utilisé par le workflow.
