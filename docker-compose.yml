@@ -117,6 +117,18 @@ services:
       - "50051:50051"
     networks: [app-net]
 
+  fraud-rest-adapter:
+    build: ./services/fraud-service
+    command: ["node", "dist/rest-adapter.js"]
+    environment:
+      REST_PORT: "3004"
+      FRAUD_GRPC_ADDRESS: "fraud-service:50051"
+    ports:
+      - "3004:3004"
+    depends_on:
+      - fraud-service
+    networks: [app-net]
+
   bonita:
     image: bonita:2024.3
     environment:

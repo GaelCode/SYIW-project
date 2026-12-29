@@ -15,6 +15,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
+COPY fraud.proto ./fraud.proto
+USER node
 USER node
 EXPOSE 50051
 CMD ["node", "dist/server.js"]

@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package fraud;
+
+service FraudService {
+  rpc EvaluateFraud (FraudRequest) returns (FraudResponse);
+}
+
+message FraudRequest {
+  string claimId = 1;
+  string claimType = 2;
+  int64 claimedAmountCents = 3;
+}
+
+message FraudResponse {
+  int32 fraudScore = 1;
+  FraudRisk fraudRisk = 2;
+}
+
+enum FraudRisk {
+  FRAUD_RISK_UNSPECIFIED = 0;
+  LOW = 1;
+  MEDIUM = 2;
+  HIGH = 3;
+}

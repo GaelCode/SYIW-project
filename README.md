@@ -158,6 +158,42 @@ docker run --rm --network host \
 
 Newman doit afficher 3 requêtes, 6 assertions et 0 échec.
 
+#### Fraude — `fraud-service` et `fraud-rest-adapter`
+
+Démarrer les deux conteneurs depuis la racine du projet.
+
+```bash
+docker compose up -d --build fraud-service fraud-rest-adapter
+```
+
+Appeler `EvaluateFraud` en gRPC sur le port `50051`. Le montant est exprimé en **centimes**.
+
+```bash
+for cents in 300000 800000 2500000; do
+  docker run --rm --network host \
+    -v "$PWD/services/fraud-service/fraud.proto:/protos/fraud.proto:ro" \
+    fullstorydev/grpcurl -plaintext -import-path /protos -proto fraud.proto \
+    -d "{\"claimId\":\"haddock-demo\",\"claimType\":\"AUTO\",\"claimedAmountCents\":\"$cents\"}" \
+    localhost:50051 fraud.FraudService/EvaluateFraud
+done
+```
+
+| Montant déclaré | `fraudScore` attendu | `fraudRisk` attendu |
+|---|---:|---|
+| 3 000 € | 20 | LOW |
+| 8 000 € | 50 | MEDIUM |
+| 25 000 € | 90 | HIGH |
+
+Tester le même dossier de 3 000 € via l’adaptateur REST sur le port `3004`. Il reçoit le montant en euros et appelle le serveur gRPC.
+
+```bash
+curl -i http://localhost:3004/api/fraud/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{"claimId":"haddock-demo","claimType":"AUTO","claimedAmount":"3000.00"}'
+```
+
+La réponse attendue est HTTP 200 avec `{"fraudScore":20,"fraudRisk":"LOW"}`.
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -171,7 +207,6 @@ Newman doit afficher 3 requêtes, 6 assertions et 0 échec.
 
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
-6. **`fraud-service` en gRPC.** Écrire `fraud.proto`, le RPC d’évaluation et les règles de score déterministes. Tester avec `grpcurl` ou le CLI, puis écrire l’adaptateur REST ou le connecteur permettant à Bonita d’obtenir le résultat.
 7. **`document-service` en REST.** Implémenter les documents requis par type de sinistre, l’envoi multipart et la validation simulée. Choisir le stockage des fichiers et tester les cas valide, invalide et manquant.
 8. **`compensation-service` en GraphQL.** Écrire le schéma, le resolver et le calcul `max(0, min(montant réclamé, plafond) × taux − franchise)`. Tester dans GraphiQL, y compris le plafonnement.
 9. **`payment-service` en REST.** Implémenter l’autorisation et l’exécution simulées, avec des règles déterministes de refus. Tester les cas accepté et refusé.
