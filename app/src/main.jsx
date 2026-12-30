@@ -1,11 +1,15 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
+import Documents from "./Documents.jsx";
 import "./style.css";
 
 function App() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [claimId, setClaimId] = useState("");
+
+  const [mode, setMode] = useState("declare");
+  const [newClaim, setNewClaim] = useState(false);
 
   async function submitClaim(event) {
     event.preventDefault();
@@ -23,6 +27,7 @@ function App() {
       if (!response.ok) {
         setError(data.error || "La déclaration a échoué.");
       } else if (data.id) {
+        setNewClaim(true);
         setClaimId(data.id);
       } else {
         setError("Le serveur n’a pas renvoyé le numéro de dossier.");
@@ -38,37 +43,56 @@ function App() {
     <main>
       <h1>Mes sinistres</h1>
       {claimId ? (
-        <section role="status">
-          <h2>Déclaration enregistrée</h2>
+        <>
+        <section>
+          <h2>{newClaim ? "Déclaration enregistrée" : "Dossier de sinistre"}</h2>
           <p>Votre numéro de dossier</p>
           <strong className="number">{claimId}</strong>
-          <p><button onClick={() => setClaimId("")}>Nouvelle déclaration</button></p>
+          <p><button onClick={() => { setMode("declare"); setClaimId(""); }}>Nouvelle déclaration</button></p>
         </section>
+        <Documents key={claimId} claimId={claimId} />
+        </>
       ) : (
-        <form onSubmit={submitClaim}>
-          <h2>Déclarer un sinistre</h2>
-          <fieldset disabled={pending}>
-            <legend>Assuré</legend>
-            <label>Identifiant client<input name="customerId" required /></label>
-            <label>Prénom<input name="firstName" autoComplete="given-name" required /></label>
-            <label>Nom<input name="lastName" autoComplete="family-name" required /></label>
-            <label>Adresse e-mail<input name="email" type="email" autoComplete="email" required /></label>
-          </fieldset>
-          <fieldset disabled={pending}>
-            <legend>Sinistre</legend>
-            <label>Numéro de contrat<input name="policyNumber" placeholder="POL-1234" required /></label>
-            <label>Type de sinistre<select name="claimType">
-              <option value="AUTO">Automobile</option>
-              <option value="HOME">Habitation</option>
-              <option value="HEALTH">Santé</option>
-              <option value="TRAVEL">Voyage</option>
-            </select></label>
-            <label>Montant réclamé (€)<input name="claimedAmount" type="number" step="0.01" min="0.01" max="9999999999.99" required /></label>
-            <label className="wide">Description<textarea name="description" rows="3" maxLength="500" required /></label>
-          </fieldset>
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" disabled={pending}>{pending ? "Envoi en cours…" : "Envoyer la déclaration"}</button>
-        </form>
+        <section className="entry-card">
+          <div className="mode-switch" role="group" aria-label="Choisir une démarche">
+            <button type="button" aria-pressed={mode === "declare"} disabled={pending}
+              onClick={() => setMode("declare")}>Déclarer un sinistre</button>
+            <button type="button" aria-pressed={mode === "existing"} disabled={pending}
+              onClick={() => setMode("existing")}>Dossier existant</button>
+          </div>
+          <form hidden={mode !== "existing"} className="resume" onSubmit={event => {
+            event.preventDefault();
+            setNewClaim(false);
+            setError("");
+            setClaimId(new FormData(event.currentTarget).get("id").trim());
+          }}>
+            <label>Numéro de dossier existant<input name="id" required pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" /></label>
+            <button>Déposer mes pièces</button>
+          </form>
+          <form hidden={mode !== "declare"} onSubmit={submitClaim}>
+            <fieldset disabled={pending}>
+              <legend>Assuré</legend>
+              <label>Identifiant client<input name="customerId" required /></label>
+              <label>Prénom<input name="firstName" autoComplete="given-name" required /></label>
+              <label>Nom<input name="lastName" autoComplete="family-name" required /></label>
+              <label>Adresse e-mail<input name="email" type="email" autoComplete="email" required /></label>
+            </fieldset>
+            <fieldset disabled={pending}>
+              <legend>Sinistre</legend>
+              <label>Numéro de contrat<input name="policyNumber" placeholder="POL-1234" required /></label>
+              <label>Type de sinistre<select name="claimType">
+                <option value="AUTO">Automobile</option>
+                <option value="HOME">Habitation</option>
+                <option value="HEALTH">Santé</option>
+                <option value="TRAVEL">Voyage</option>
+              </select></label>
+              <label>Montant réclamé (€)<input name="claimedAmount" type="number" step="0.01" min="0.01" max="9999999999.99" required /></label>
+              <label className="wide">Description<textarea name="description" rows="3" maxLength="500" required /></label>
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
+            <button type="submit" disabled={pending}>{pending ? "Envoi en cours…" : "Envoyer la déclaration"}</button>
+          </form>
+        </section>
       )}
     </main>
   );
