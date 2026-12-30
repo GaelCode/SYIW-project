@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import Documents from "./Documents.jsx";
+import ClaimTracking from "./ClaimTracking.jsx";
 import "./style.css";
 
 function App() {
@@ -48,9 +48,9 @@ function App() {
           <h2>{newClaim ? "Déclaration enregistrée" : "Dossier de sinistre"}</h2>
           <p>Votre numéro de dossier</p>
           <strong className="number">{claimId}</strong>
-          <p><button onClick={() => { setMode("declare"); setClaimId(""); }}>Nouvelle déclaration</button></p>
+          <p><button onClick={() => { setMode("declare"); setClaimId(""); }}>Nouvelle déclaration</button> <button onClick={() => { setMode("existing"); setClaimId(""); }}>Autre dossier</button></p>
         </section>
-        <Documents key={claimId} claimId={claimId} />
+        <ClaimTracking key={claimId} claimId={claimId} />
         </>
       ) : (
         <section className="entry-card">
@@ -67,7 +67,7 @@ function App() {
             setClaimId(new FormData(event.currentTarget).get("id").trim());
           }}>
             <label>Numéro de dossier existant<input name="id" required pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" /></label>
-            <button>Déposer mes pièces</button>
+            <button>Consulter mon dossier</button>
           </form>
           <form hidden={mode !== "declare"} onSubmit={submitClaim}>
             <fieldset disabled={pending}>

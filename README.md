@@ -356,6 +356,19 @@ print(f"{len(rows)} notifications relues pour le dossier {sys.argv[1]}")
 
 Résultat attendu : onze créations HTTP 201, puis onze notifications relues sur le même dossier, une par modèle. Le modèle `REJECTED_PAYMENT` correspond au refus du paiement et `PAID` à son exécution.
 
+### Tester l’interface client
+
+Depuis la racine du projet, avec la base applicative migrée (y compris `documents.content`), construire l’interface et démarrer ses services.
+
+```bash
+docker compose up -d --build --wait frontend
+```
+
+1. Ouvrir [Mes sinistres](http://localhost:3000). **Déclarer un sinistre** est sélectionné. Saisir l’identifiant client `1`, le prénom `Capitaine`, le nom `Haddock`, l’adresse `test@example.test`, le contrat `POL-1234`, le type **Automobile**, le montant `3000` et la description `Collision à l'arret d'un feu rouge`. Cliquer sur **Envoyer la déclaration** et copier le numéro affiché sous **Déclaration enregistrée**.
+2. Recharger la page. Dans **Dossier existant**, coller ce numéro et cliquer sur **Consulter mon dossier**. Vérifier le statut **Déclaré**, l’étape datée **Déclaration reçue** et la liste de notifications vide pour ce nouveau dossier.
+3. Dans **Pièces justificatives**, envoyer un fichier texte non vide pour le constat, puis une image pour la photo des dégâts (5 Mio maximum par fichier). Après le premier envoi, le constat doit afficher **Validée** et la photo **À fournir**. Après le second, les deux pièces doivent afficher **Validée**. Rouvrir le dossier avec le même numéro pour vérifier que ces statuts sont conservés.
+4. Pour tester une liste de notifications remplie, exécuter le scénario des onze modèles de la section **Notifications** ci-dessus. Il affiche à la fin le numéro du dossier de test créé sur la machine. Ouvrir ce numéro dans **Dossier existant** et vérifier les onze messages datés. Le bouton **Actualiser le suivi** recharge le statut, l’historique et les notifications.
+
 ## 3. Tâches à effectuer, dans l’ordre
 
 ### Phase 1 — Socle et données
@@ -370,10 +383,6 @@ Résultat attendu : onze créations HTTP 201, puis onze notifications relues s
 ### Phase 2 — Implémenter et tester les services avant le workflow
 
 **À la fin de cette phase, chaque service doit démarrer seul, exposer `/health` lorsque c’est applicable et posséder ses tests et sa documentation d’API.**
-
-### Phase 3 — Interface client
-
-11. **Développer la SPA React/Vite.** Créer les pages de déclaration, d’envoi des documents et de suivi avec chronologie et notifications. Ajouter les routes nginx ou gérer CORS si le navigateur appelle plusieurs services, puis tester le build frontend.
 
 ### Phase 4 — Workflow Bonita
 

@@ -163,6 +163,8 @@ services:
     ports:
       - "3000:80"
     depends_on:
+      notification-service:
+        condition: service_healthy
       document-service:
         condition: service_healthy
       claim-service:
