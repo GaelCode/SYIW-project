@@ -130,7 +130,7 @@ services:
     networks: [app-net]
 
   bonita:
-    image: bonita:2024.3
+    image: bonita:2025.2
     environment:
       - DB_VENDOR=postgres
       - DB_HOST=bonita-postgres
@@ -149,7 +149,7 @@ services:
       bonita-postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "8090:8080"
     networks: [app-net]
 
   identity-soap:
