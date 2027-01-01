@@ -122,15 +122,30 @@
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_VWmocQRxEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_VWmocARxEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_VWmocgRxEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
+          <operations xmi:type="expression:Operation" xmi:id="_W9fhEAYOEfKmq8z-Y_LSlQ">
+            <leftOperand xmi:type="expression:Expression" xmi:id="_W9fhEQYOEfKmq8z-Y_LSlQ" name="expertAcceptedDocuments" content="expertAcceptedDocuments" type="TYPE_VARIABLE" returnType="java.lang.Boolean">
+              <referencedElements xmi:type="process:Data" xmi:id="_Yvwv8AYOEfKmq8z-Y_LSlQ" name="expertAcceptedDocuments" dataType="_4IVe_ARtEfK8IcnjhXdakQ"/>
+            </leftOperand>
+            <rightOperand xmi:type="expression:Expression" xmi:id="_W9fhEgYOEfKmq8z-Y_LSlQ" name="documentsOK" content="documentsOK" type="TYPE_CONTRACT_INPUT" returnType="java.lang.Boolean">
+              <referencedElements xmi:type="process:ContractInput" xmi:id="_aC06UAYOEfKmq8z-Y_LSlQ" name="documentsOK" type="BOOLEAN">
+                <mapping xmi:type="process:ContractInputMapping" xmi:id="_aC06UQYOEfKmq8z-Y_LSlQ"/>
+              </referencedElements>
+            </rightOperand>
+            <operator xmi:type="expression:Operator" xmi:id="_W9fhEwYOEfKmq8z-Y_LSlQ" type="ASSIGNMENT"/>
+          </operations>
           <loopCondition xmi:type="expression:Expression" xmi:id="_VWmocwRxEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
           <loopMaximum xmi:type="expression:Expression" xmi:id="_VWmodARxEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Integer" returnTypeFixed="true"/>
           <cardinalityExpression xmi:type="expression:Expression" xmi:id="_VWmodQRxEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Integer" returnTypeFixed="true"/>
           <iteratorExpression xmi:type="expression:Expression" xmi:id="_VWmodwRxEfK8IcnjhXdakQ" name="multiInstanceIterator" content="multiInstanceIterator" type="MULTIINSTANCE_ITERATOR_TYPE" returnType="java.lang.Object" returnTypeFixed="true"/>
           <completionCondition xmi:type="expression:Expression" xmi:id="_VWmodgRxEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
           <formMapping xmi:type="process:FormMapping" xmi:id="_VWmoeQRxEfK8IcnjhXdakQ">
-            <targetForm xmi:type="expression:Expression" xmi:id="_VWmoegRxEfK8IcnjhXdakQ" name="" content="" type="FORM_REFERENCE_TYPE" returnTypeFixed="true"/>
+            <targetForm xmi:type="expression:Expression" xmi:id="_VWmoegRxEfK8IcnjhXdakQ" name="RelireDocuments" content="4275bc6b-8bba-4b36-88c3-9a9e7daa867a" type="FORM_REFERENCE_TYPE" returnTypeFixed="true"/>
           </formMapping>
-          <contract xmi:type="process:Contract" xmi:id="_VWmoeARxEfK8IcnjhXdakQ"/>
+          <contract xmi:type="process:Contract" xmi:id="_VWmoeARxEfK8IcnjhXdakQ">
+            <inputs xmi:type="process:ContractInput" xmi:id="_RSlMsAYOEfKmq8z-Y_LSlQ" name="documentsOK" type="BOOLEAN">
+              <mapping xmi:type="process:ContractInputMapping" xmi:id="_RSlMsQYOEfKmq8z-Y_LSlQ"/>
+            </inputs>
+          </contract>
           <expectedDuration xmi:type="expression:Expression" xmi:id="_VWmoewRxEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Long" returnTypeFixed="true"/>
         </elements>
         <elements xmi:type="process:ServiceTask" xmi:id="_aUGdMARxEfK8IcnjhXdakQ" name="Indiquer les pièces à compléter" outgoing="_5d7b8ARxEfK8IcnjhXdakQ" incoming="_Sg7mYARyEfK8IcnjhXdakQ">
@@ -162,15 +177,30 @@
           <dynamicLabel xmi:type="expression:Expression" xmi:id="_nzchwgRyEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
           <dynamicDescription xmi:type="expression:Expression" xmi:id="_nzchwQRyEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
           <stepSummary xmi:type="expression:Expression" xmi:id="_nzchwwRyEfK8IcnjhXdakQ" name="" content="" returnTypeFixed="true"/>
+          <operations xmi:type="expression:Operation" xmi:id="_kYTgYAYOEfKmq8z-Y_LSlQ">
+            <leftOperand xmi:type="expression:Expression" xmi:id="_kYTgYQYOEfKmq8z-Y_LSlQ" name="expertApprovedClaim" content="expertApprovedClaim" type="TYPE_VARIABLE" returnType="java.lang.Boolean">
+              <referencedElements xmi:type="process:Data" xmi:id="_llo2MAYOEfKmq8z-Y_LSlQ" name="expertApprovedClaim" dataType="_4IVe_ARtEfK8IcnjhXdakQ"/>
+            </leftOperand>
+            <rightOperand xmi:type="expression:Expression" xmi:id="_kYTgYgYOEfKmq8z-Y_LSlQ" name="expertOK" content="expertOK" type="TYPE_CONTRACT_INPUT" returnType="java.lang.Boolean">
+              <referencedElements xmi:type="process:ContractInput" xmi:id="_mPNXoAYOEfKmq8z-Y_LSlQ" name="expertOK" type="BOOLEAN">
+                <mapping xmi:type="process:ContractInputMapping" xmi:id="_mPNXoQYOEfKmq8z-Y_LSlQ"/>
+              </referencedElements>
+            </rightOperand>
+            <operator xmi:type="expression:Operator" xmi:id="_kYTgYwYOEfKmq8z-Y_LSlQ" type="ASSIGNMENT"/>
+          </operations>
           <loopCondition xmi:type="expression:Expression" xmi:id="_nzchxARyEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
           <loopMaximum xmi:type="expression:Expression" xmi:id="_nzchxQRyEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Integer" returnTypeFixed="true"/>
           <cardinalityExpression xmi:type="expression:Expression" xmi:id="_nzchxgRyEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Integer" returnTypeFixed="true"/>
           <iteratorExpression xmi:type="expression:Expression" xmi:id="_nzchyARyEfK8IcnjhXdakQ" name="multiInstanceIterator" content="multiInstanceIterator" type="MULTIINSTANCE_ITERATOR_TYPE" returnType="java.lang.Object" returnTypeFixed="true"/>
           <completionCondition xmi:type="expression:Expression" xmi:id="_nzchxwRyEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Boolean" returnTypeFixed="true"/>
           <formMapping xmi:type="process:FormMapping" xmi:id="_nzchygRyEfK8IcnjhXdakQ">
-            <targetForm xmi:type="expression:Expression" xmi:id="_nzchywRyEfK8IcnjhXdakQ" name="" content="" type="FORM_REFERENCE_TYPE" returnTypeFixed="true"/>
+            <targetForm xmi:type="expression:Expression" xmi:id="_nzchywRyEfK8IcnjhXdakQ" name="DecisionExpert" content="10080b30-18f0-422e-85a2-1a7df975620e" type="FORM_REFERENCE_TYPE" returnTypeFixed="true"/>
           </formMapping>
-          <contract xmi:type="process:Contract" xmi:id="_nzchyQRyEfK8IcnjhXdakQ"/>
+          <contract xmi:type="process:Contract" xmi:id="_nzchyQRyEfK8IcnjhXdakQ">
+            <inputs xmi:type="process:ContractInput" xmi:id="_gNBywAYOEfKmq8z-Y_LSlQ" name="expertOK" type="BOOLEAN">
+              <mapping xmi:type="process:ContractInputMapping" xmi:id="_gNBywQYOEfKmq8z-Y_LSlQ"/>
+            </inputs>
+          </contract>
           <expectedDuration xmi:type="expression:Expression" xmi:id="_nzchzARyEfK8IcnjhXdakQ" name="" content="" returnType="java.lang.Long" returnTypeFixed="true"/>
         </elements>
         <elements xmi:type="process:ServiceTask" xmi:id="_sLuwoARyEfK8IcnjhXdakQ" name="Enregistrer les refus de pièces" outgoing="_4_UF8AR0EfK8IcnjhXdakQ" incoming="_sLvXsARyEfK8IcnjhXdakQ">
